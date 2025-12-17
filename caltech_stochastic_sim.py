@@ -26,25 +26,29 @@ def test_sim(outcomes, p_value : float) -> str:
     return f"Expected p = {p}, Simulated p = {p_heads}"
 
 
-def random_walk(outcomes, p_value : float):
-    n_steps = len(outcomes)
-    position = np.zeros(n_steps)
+def random_walk(p_value : float, n_events : int, n_simulations : int):
 
-    for i, outcome in enumerate(outcomes):
-        if outcome < p_value:
-            step = -1
-        else:
-            step = 1
+    sim_positions = np.zeros((n_simulations, n_events))
 
-        position[i] = position[i-1] + step
+    for i in range(n_simulations):
+        for j in range(1, n_events):
+            flip = np.random.rand()
+            if flip < p_value:
+                step = -1
+            else:
+                step = 1
+            sim_positions[i, j] = sim_positions[i, j-1] + step
 
-    return position
+    return sim_positions
 
 
-def plot_process(positions):
-    n_steps = len(positions)
+def plot_process(positions : np.ndarray):
+    n_steps = len(positions[0,:])
+    n_simulations = len(positions[:,0])
     time_steps = np.arange(0, n_steps, 1)
-    return plt.plot(time_steps, positions)
+
+    for i in range(n_simulations):
+        plt.plot(time_steps, positions[i,:])
 
 
 def show_process():
@@ -53,18 +57,41 @@ def show_process():
     plt.show()
 
 
-def snapshot_hist(positions, t_slice : int):
-    plt.hist(positions[:, t_slice - 1], bins=20, density=True, normed=True)
+def snapshot_hist(positions : np.ndarray, t_slice : int):
+    plt.hist(positions[:, t_slice - 1], bins=20, density=True)
     plt.xlabel("Position")
     plt.ylabel("Probability")
+    plt.xlim([-100, 100])
     plt.show()
 
-for i in range(n_sims):
-    flips = np.random.rand(n_flips)
-    displacements = random_walk(flips, p)
-    plot_process(displacements)
+
+def mean_pos(positions : np.ndarray):
+    n_steps = len(positions[0, :])
+    mean_position = np.zeros(n_steps)
+    time_steps = np.arange(0, n_steps, 1)
+
+    for i in range(n_steps):
+        mean_position[i] = np.mean(positions[:, i])
+
+    plt.plot(time_steps, mean_position, 'r-')
 
 
+def mean_squared_disp(positions : np.ndarray):
+    n_steps = len(positions[0, :])
+    mds = np.zeros(n_steps)
+    time_steps = np.arange(0, n_steps, 1)
 
+    for i in range(n_steps):
+        mds[i] = np.mean(positions[:, i]**2)
 
+    plt.plot(time_steps, mds)
+    plt.xlabel("Time")
+    plt.ylabel("Mean Square Displacement")
+    plt.ylim([0, 1100])
+    plt.show()
 
+displacements = random_walk(0.5, 1000, 1000)
+plot_process(displacements)
+mean_pos(displacements)
+show_process()
+mean_squared_disp(displacements)
