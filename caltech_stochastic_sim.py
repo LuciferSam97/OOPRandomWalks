@@ -5,93 +5,163 @@ import seaborn as sns
 sns.set_context('notebook')
 sns.set_theme(style="darkgrid")
 
-n_flips : int = 1000
-p : float = 0.5
-n_sims : int = 1000
 
-def heads_tails(outcomes) -> list[str]:
-    coin_outcomes : list[str] = []
-    for flip in outcomes:
-        if flip > p:
-            coin_outcomes.append("Heads")
-        elif flip < p:
-            coin_outcomes.append("Tails")
-    return coin_outcomes
+class RandomWalk:
+    def __init__(self,
+                 p_value: float = 0.5,
+                 n_events: int = 100,
+                 n_simulations: int = 10,
+                 initial_conditions: int | float | tuple[int | float, int | float] = 0,
+                 boundary: int | float | tuple[int | float, int | float] | None = None):
+        """
+        The initialiser for a random walk object. This computes the positions for each event in all simulated random walks,
+        as well as the mean position across all simulations, and the mean square displacement over all simulations at a given event.
+
+        :param p_value: the probability that the random walk steps up by one.
+        :param n_events: the number of probabilistic events i.e. the number of steps performed by the walk.
+        :param n_simulations: the number of simulations ran of the random walk.
+        :param initial_conditions: the starting position, or bounded interval within which a random starting position
+        is chosen, for a random walk.
+        """
+
+        self.p_value = p_value
+        self.n_events = n_events
+        self.n_simulations = n_simulations
+        self.initial_conditions = initial_conditions
+
+        if boundary is None or type(boundary) is tuple:
+            self.boundary = boundary
+        elif type(boundary) is not tuple:
+            self.boundary = (-boundary, boundary)
+        else:
+            raise TypeError("The boundary must be a 2-tuple specifying lower and upper bounds, a float or int specifying symmetric bounds, or None for unbounded.")
+
+        self.sim_positions = np.zeros((n_simulations, n_events))
+
+        if type(initial_conditions) is float or type(initial_conditions) is int:
+            self.sim_positions[:, 0] = [initial_conditions]*n_simulations
+        elif type(initial_conditions) is tuple:
+            self.sim_positions[:, 0] = np.random.randint(initial_conditions[0], initial_conditions[1], size=n_simulations)
+        else:
+            raise TypeError('initial_conditions must be an integer, a float, or a 2-tuple of integers or floats')
+
+        self.time_steps = np.arange(0, n_events, 1)
+        self.up_down = np.zeros((n_simulations, 3))
+
+        if self.boundary is None:
+            self.sim_positions = self._generate()
+        else:
+            self.sim_positions = self._generate_bounded()
+
+        self.mean_positions = np.zeros(n_events)
+        for i in range(n_events):
+            self.mean_positions[i] = np.mean(self.sim_positions[:, i])
+
+        self.msd = np.zeros(n_events)
+        for i in range(n_events):
+            self.msd[i] = np.mean(self.sim_positions[:, i] ** 2)
 
 
-def test_sim(outcomes, p_value : float) -> str:
-    heads_or_tails : list[bool] = [outcome < p_value for outcome in outcomes]
-    n_heads : int = np.sum(heads_or_tails)
-    p_heads : float = n_heads / n_flips
-    return f"Expected p = {p}, Simulated p = {p_heads}"
+    def _generate(self) -> np.ndarray:
+        for i in range(self.n_simulations):
+            for j in range(1, self.n_events):
+                flip = np.random.rand()
+                if flip < self.p_value:
+                    step = -1
+                    self.up_down[i][1] += 1
+                else:
+                    step = 1
+                    self.up_down[i][2] += 1
+                self.sim_positions[i, j] = self.sim_positions[i, j - 1] + step
+        return self.sim_positions
 
 
-def random_walk(p_value : float, n_events : int, n_simulations : int):
+    def _generate_bounded(self) -> np.ndarray:
+        for i in range(self.n_simulations):
+            for j in range(1, self.n_events):
+                flip = np.random.rand()
+                if flip < self.p_value:
+                    step = -1
+                    self.up_down[i][1] += 1
+                else:
+                    step = 1
+                    self.up_down[i][2] += 1
+                self.sim_positions[i, j] = self.sim_positions[i, j - 1] + step
 
-    sim_positions = np.zeros((n_simulations, n_events))
+                if (self.sim_positions[i, j-1] + step > self.boundary[1]) or (self.sim_positions[i, j-1] + step < self.boundary[0]):
+                    self.sim_positions[i, j] = self.sim_positions[i, j - 1] - step
+                else:
+                    self.sim_positions[i, j] = self.sim_positions[i, j - 1] + step
+        return self.sim_positions
 
-    for i in range(n_simulations):
-        for j in range(1, n_events):
-            flip = np.random.rand()
-            if flip < p_value:
-                step = -1
+
+    def __str__(self):
+        return (f"A random walk with probability {self.p_value} of stepping up, run over "
+                f"{self.n_events} events for {self.n_simulations} simulations.")
+
+
+    def plot_process(self,
+                     plot_range : str | tuple[int, int, int] = "all",
+                     plot_mean_pos : bool = False) -> None:
+
+        if type(plot_range) == str:
+            if plot_range == "all":
+                r_start = 0
+                r_stop = self.n_simulations
+                r_step = 1
             else:
-                step = 1
-            sim_positions[i, j] = sim_positions[i, j-1] + step
+                raise ValueError("plot_range must be either 'all' or a tuple of inputs for the range() function.")
+        else:
+            r_start = plot_range[0]
+            r_stop = plot_range[1]
+            r_step = plot_range[2]
 
-    return sim_positions
+        if self.boundary is not None:
+            plt.axhline(self.boundary[1], lw=2, linestyle="--", color="black")
+            plt.axhline(self.boundary[0], lw=2, linestyle="--", color="black")
 
+        for i in range(r_start, r_stop, r_step):
+            plt.plot(self.time_steps, self.sim_positions[i, :])
 
-def plot_process(positions : np.ndarray):
-    n_steps = len(positions[0,:])
-    n_simulations = len(positions[:,0])
-    time_steps = np.arange(0, n_steps, 1)
+        if plot_mean_pos:
+            plt.plot(self.time_steps, self.mean_positions, 'r-')
 
-    for i in range(n_simulations):
-        plt.plot(time_steps, positions[i,:])
-
-
-def show_process():
-    plt.xlabel("Time")
-    plt.ylabel("Position")
-    plt.show()
-
-
-def snapshot_hist(positions : np.ndarray, t_slice : int):
-    plt.hist(positions[:, t_slice - 1], bins=20, density=True)
-    plt.xlabel("Position")
-    plt.ylabel("Probability")
-    plt.xlim([-100, 100])
-    plt.show()
+        plt.xlabel("Time")
+        plt.ylabel("Position")
+        plt.show()
 
 
-def mean_pos(positions : np.ndarray):
-    n_steps = len(positions[0, :])
-    mean_position = np.zeros(n_steps)
-    time_steps = np.arange(0, n_steps, 1)
-
-    for i in range(n_steps):
-        mean_position[i] = np.mean(positions[:, i])
-
-    plt.plot(time_steps, mean_position, 'r-')
+    def plot_msd(self) -> None:
+        plt.plot(self.time_steps, self.msd)
+        plt.xlabel("Time")
+        plt.ylabel("Mean Square Displacement")
+        plt.ylim([0, self.n_simulations + int(self.n_simulations / 10)])
+        plt.show()
 
 
-def mean_squared_disp(positions : np.ndarray):
-    n_steps = len(positions[0, :])
-    mds = np.zeros(n_steps)
-    time_steps = np.arange(0, n_steps, 1)
+    def slice_distribution(self, t_slice : int) -> None:
+        plt.hist(self.sim_positions[:, t_slice - 1], bins=20, density=True)
+        plt.xlabel("Position")
+        plt.ylabel("Probability")
+        plt.xlim([-100, 100])
+        plt.show()
 
-    for i in range(n_steps):
-        mds[i] = np.mean(positions[:, i]**2)
 
-    plt.plot(time_steps, mds)
-    plt.xlabel("Time")
-    plt.ylabel("Mean Square Displacement")
-    plt.ylim([0, 1100])
-    plt.show()
+    def test_simulation(self, simulation_number : int) -> str:
+        p_sim = self.up_down[simulation_number][1] / self.n_events
+        return f"Expected p = {self.p_value}, Simulated p = {p_sim}"
 
-displacements = random_walk(0.5, 1000, 1000)
-plot_process(displacements)
-mean_pos(displacements)
-show_process()
-mean_squared_disp(displacements)
+
+def main():
+    walk = RandomWalk(p_value=0.5,
+                      n_events=1000,
+                      n_simulations=20,
+                      initial_conditions=0,
+                      boundary=20)
+    walk.plot_process()
+    print(walk.test_simulation(5))
+    print(walk)
+
+
+if __name__ == "__main__":
+    main()
