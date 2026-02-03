@@ -43,7 +43,7 @@ class RandomWalk:
         elif type(initial_conditions) is tuple:
             self.sim_positions[:, 0] = np.random.randint(initial_conditions[0], initial_conditions[1], size=n_simulations)
         else:
-            raise TypeError('initial_conditions must be an integer, a float, or a 2-tuple of integers or floats')
+            raise TypeError(f'initial_conditions must be an integer, a float, or a 2-tuple of integers or floats. Type given was {type(initial_conditions)}')
 
         self.time_steps = np.arange(0, n_events, 1)
         self.up_down = np.zeros((n_simulations, 3))
@@ -102,7 +102,8 @@ class RandomWalk:
 
     def plot_process(self,
                      plot_range : str | tuple[int, int, int] = "all",
-                     plot_mean_pos : bool = False) -> None:
+                     plot_mean_pos : bool = False,
+                     return_obj : bool = False) -> None | tuple[plt.Figure, plt.Axes]:
 
         if type(plot_range) == str:
             if plot_range == "all":
@@ -116,35 +117,53 @@ class RandomWalk:
             r_stop = plot_range[1]
             r_step = plot_range[2]
 
+        fig, ax = plt.subplots()
+
         if self.boundary is not None:
-            plt.axhline(self.boundary[1], lw=2, linestyle="--", color="black")
-            plt.axhline(self.boundary[0], lw=2, linestyle="--", color="black")
+            ax.axhline(self.boundary[1], lw=2, linestyle="--", color="black")
+            ax.axhline(self.boundary[0], lw=2, linestyle="--", color="black")
 
         for i in range(r_start, r_stop, r_step):
-            plt.plot(self.time_steps, self.sim_positions[i, :])
+            ax.plot(self.time_steps, self.sim_positions[i, :])
 
         if plot_mean_pos:
-            plt.plot(self.time_steps, self.mean_positions, 'r-')
+            ax.plot(self.time_steps, self.mean_positions, 'r-')
 
-        plt.xlabel("Time")
-        plt.ylabel("Position")
-        plt.show()
+        if return_obj:
+            plt.xlabel("Time")
+            plt.ylabel("Position")
+            return fig, ax
+        else:
+            plt.xlabel("Time")
+            plt.ylabel("Position")
+            plt.show()
+            return None
 
 
-    def plot_msd(self) -> None:
-        plt.plot(self.time_steps, self.msd)
+    def plot_msd(self, return_obj : bool = False) -> None | tuple[plt.Figure, plt.Axes]:
+        fig, ax = plt.subplots()
+        ax.plot(self.time_steps, self.msd)
         plt.xlabel("Time")
         plt.ylabel("Mean Square Displacement")
         plt.ylim([0, self.n_simulations + int(self.n_simulations / 10)])
-        plt.show()
+        if return_obj:
+            return fig, ax
+        else:
+            plt.show()
+            return None
 
 
-    def slice_distribution(self, t_slice : int) -> None:
-        plt.hist(self.sim_positions[:, t_slice - 1], bins=20, density=True)
+    def slice_distribution(self, t_slice : int, return_obj : bool = False) -> None | tuple[plt.Figure, plt.Axes]:
+        fig, ax = plt.subplots()
+        ax.hist(self.sim_positions[:, t_slice - 1], bins=20, density=True)
         plt.xlabel("Position")
         plt.ylabel("Probability")
         plt.xlim([-100, 100])
-        plt.show()
+        if return_obj:
+            return fig, ax
+        else:
+            plt.show()
+            return None
 
 
     def test_simulation(self, simulation_number : int) -> str:
