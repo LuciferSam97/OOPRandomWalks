@@ -69,6 +69,7 @@ def calibrate_data():
         st.info("Make sure that all lower bounds are less than upper bounds, and that values entered are integers or floats.")
         st.button("Back", on_click=reset_session_state)
 
+
 def reset_session_state():
     for key in st.session_state.keys():
         del st.session_state[key]
