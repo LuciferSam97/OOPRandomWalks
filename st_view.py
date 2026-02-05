@@ -4,8 +4,8 @@ from caltech_stochastic_sim import RandomWalk
 
 def walk_data():
     st.slider(label="Probability value", min_value=0.00, max_value=1.00, step=0.01, key="p_value")
-    st.text_input("Number of steps: ", key="n_events")
-    st.text_input("Number of simulations: ", key="n_simulations")
+    st.text_input("Number of steps: ", key="n_events", autocomplete="")
+    st.text_input("Number of simulations: ", key="n_simulations", autocomplete="")
 
     conditions = st.segmented_control(label="Starting position",
                                       selection_mode="single",
@@ -37,6 +37,11 @@ def walk_data():
             st.text_input("Upper: ", key="upper_bound")
 
 
+def reset_session_state():
+    for key in st.session_state.keys():
+        del st.session_state[key]
+
+
 def calibrate_data():
 
     try:
@@ -65,50 +70,60 @@ def calibrate_data():
             st.session_state["walk_API"]["boundary"] = float(st.session_state["sym_boundary"])
         elif st.session_state["boundary"] == "Non-Symmetric":
             st.session_state["walk_API"]["boundary"] = (float(st.session_state["lower_bound"]), float(st.session_state["upper_bound"]))
+
+        walk_dict = st.session_state["walk_API"]
+        st.session_state["walk"] = RandomWalk(p_value=walk_dict["p_value"],
+                                              n_events=walk_dict["n_events"],
+                                              n_simulations=walk_dict["n_simulations"],
+                                              initial_conditions=walk_dict["initial_conditions"],
+                                              boundary=walk_dict["boundary"])
+
     except ValueError:
         st.info("Make sure that all lower bounds are less than upper bounds, and that values entered are integers or floats.")
         st.button("Back", on_click=reset_session_state)
 
 
-def reset_session_state():
-    for key in st.session_state.keys():
-        del st.session_state[key]
+def main():
+    # Page construction
+    st.set_page_config(layout="wide")
 
+    if "walk_API" not in st.session_state:
+        st.session_state["walk_API"] = {
+            "p_value": 0.5,
+            "n_events": 100,
+            "n_simulations": 100,
+            "initial_conditions": 0,
+            "boundary": None,
+        }
 
-st.set_page_config(layout="wide")
+    if "show_mean" not in st.session_state:
+        st.session_state["show_mean"] = False
 
-if "walk_API" not in st.session_state:
-    st.session_state["walk_API"] = {
-        "p_value": 0.5,
-        "n_events": 100,
-        "n_simulations": 100,
-        "initial_conditions": 0,
-        "boundary": None,
-    }
+    if "walk" not in st.session_state:
+        st.session_state["walk"] = RandomWalk(p_value=0.5,
+                                              n_events=100,
+                                              n_simulations=100,
+                                              initial_conditions=0,
+                                              boundary=None)
 
-col1, col2 = st.columns(2)
-walk_dict = st.session_state["walk_API"]
+    col1, col2 = st.columns(2)
 
-with col1:
-    walk_data()
+    with col1:
+        walk_data()
 
-try:
-    walk = RandomWalk(p_value=walk_dict["p_value"],
-                      n_events=walk_dict["n_events"],
-                      n_simulations=walk_dict["n_simulations"],
-                      initial_conditions=walk_dict["initial_conditions"],
-                      boundary=walk_dict["boundary"])
+    walk = st.session_state["walk"]
+    fig, ax = walk.plot_process(plot_mean_pos=st.session_state["show_mean"], return_obj=True)
+
     with col2.container():
-        fig, ax = walk.plot_process(return_obj=True)
         st.pyplot(fig=fig)
-        buttons = st.columns(2)
+        buttons = st.columns(3)
         with buttons[0].container(horizontal_alignment="center", vertical_alignment="center"):
-            st.button(label="Update", on_click=calibrate_data)
+            st.toggle(label="Show mean", key="show_mean")
         with buttons[1].container(horizontal_alignment="center", vertical_alignment="center"):
+            st.button(label="Update", on_click=calibrate_data)
+        with buttons[2].container(horizontal_alignment="center", vertical_alignment="center"):
             st.button(label="Reset", on_click=reset_session_state)
 
-except ValueError:
-    with col2:
-        st.info("Make sure that all lower bounds are less than upper bounds, and that values entered are integers or floats.")
 
-st.session_state
+if __name__ == "__main__":
+    main()
