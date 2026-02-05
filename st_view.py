@@ -108,7 +108,7 @@ def walk_data():
         n_simulations.text_input("Number of simulations: ", key="n_simulations", value=st.session_state.n_simulations_1)
 
         if conditions == "Single":
-            single_init.text_input("Initial condition: ", key=f"initial_position_{button_clicks}", value=st.session_state.initial_position_1)
+            single_init.text_input("Initial condition: ", key=f"initial_position", value=st.session_state.initial_position_1)
         elif conditions == "Interval":
             i1.text_input("Lower: ", key=f"init_a", value=st.session_state.init_a_1)
             i2.text_input("Upper: ", key=f"init_b", value=st.session_state.init_b_1)
